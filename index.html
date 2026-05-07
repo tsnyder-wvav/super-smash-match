@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Geometry Match</title>
+
+<style>
+body {
+  user-select: none;
+  margin: 0;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #0b1020;
+  color: white;
+  overflow: hidden;
+}
+
+/* ================= HUD ================= */
+#hud {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: rgba(0,0,0,0.85);
+  border-bottom: 2px solid rgb(22, 54, 219);
+  backdrop-filter: blur(10px);
+}
+
+#timerBox {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 54, 219, 0.5);
+  background: rgba(22, 54, 219, 0.1);
+  font-weight: bold;
+}
+
+/* ================= SCOREBOARD ================= */
+#hudRight {
+  display: flex;
+  gap: 10px;
+}
+
+.teamScore {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 16px;
+  border: 1px solid rgba(22, 54, 219, 0.3);
+  background: rgba(255,255,255,0.05);
+}
+
+.teamScore.active {
+  border: 2px solid #d61e1e;
+  box-shadow: 0 0 12px rgba(214,30,30,0.8);
+  transform: scale(1.08);
+}
+
+/* ================= BOARD ================= */
+#gameBoard {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  padding: 15px;
+  max-width: 1280px;
+  margin: auto;
+}
+
+.card {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(22,54,219,0.4);
+  border-radius: 12px;
+  padding: 10px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 16px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.card:hover {
+  box-shadow: 0 0 10px rgb(22,54,219);
+  transform: scale(1.03);
+}
+
+.card.selected {
+  background: rgb(22,54,219);
+}
+
+/* ================= OVERLAY ================= */
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  z-index: 999;
+  background: rgba(0,0,0,0.97);
+}
+
+#overlayText {
+  font-size: 30px;
+  margin-bottom: 20px;
+  line-height: 1.4;
+  height: 550px;
+}
+
+#startBtn {
+  padding: 12px 28px;
+  font-size: 18px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  background: rgb(22,54,219);
+  color: white;
+  font-weight: bold;
+  position:absolute;
+  bottom: 25px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+</style>
+</head>
+
+<body>
+
+<div id="hud">
+  <div id="timerBox">TIME <span id="timer">60.00</span></div>
+  <div id="hudRight"></div>
+</div>
+
+<div id="gameBoard"></div>
+
+<div id="overlay">
+  <div>
+    <div id="overlayText"></div>
+    <button id="startBtn"></button>
+  </div>
+</div>
+
+<script>
+
+const cards = [
+  { id: 1, term: "Luigi", def: "1.jpg", bonus: 1 },
+  { id: 2, term: "Young Link", def: "2.jpg", bonus: 1 },
+  { id: 3, term: "Link", def: "3.jpg", bonus: 1 },
+  { id: 4, term: "Yoshi", def: "4.jpg", bonus: 1 },
+  { id: 5, term: "Squirtle", def: "5.jpg", bonus: 1 },
+  { id: 6, term: "Kirby", def: "6.jpg", bonus: 1 },
+  { id: 7, term: "King Dedede", def: "7.jpg", bonus: 1 },
+  { id: 8, term: "Diddy Kong", def: "8.jpg", bonus: 1 },
+  { id: 9, term: "Olimar", def: "9.jpg", bonus: 1 },
+  { id: 10, term: "Donkey Kong", def: "10.jpg", bonus: 1 },
+  { id: 11, term: "Mario", def: "11.jpg", bonus: 1 },
+  { id: 12, term: "Samus", def: "12.jpg", bonus: 1 },
+  { id: 13, term: "Pac-Man", def: "13.jpg", bonus: 1 },
+  { id: 14, term: "Mega Man", def: "14.jpg", bonus: 1 },
+  { id: 15, term: "Lucas", def: "15.jpg", bonus: 1 },
+  { id: 16, term: "Charizard", def: "16.jpg", bonus: 1 },
+  { id: 17, term: "Zelda", def: "17.jpg", bonus: 1 },
+  { id: 18, term: "Rosalina", def: "18.jpg", bonus: 1 },
+  { id: 19, term: "Wario", def: "19.jpg", bonus: 1 },
+  { id: 20, term: "Sheik", def: "20.jpg", bonus: 1 },
+  { id: 21, term: "Peach", def: "21.jpg", bonus: 1 },
+  { id: 22, term: "Bowser", def: "22.jpg", bonus: 1 },
+  { id: 23, term: "Pikachu", def: "23.jpg", bonus: 1 },
+  { id: 24, term: "Ganondorf", def: "24.jpg", bonus: 1 },
+  { id: 25, term: "Mr. Game & Watch", def: "25.jpg", bonus: 1 },
+  { id: 26, term: "King K. Rool", def: "26.jpg", bonus: 1 },
+  { id: 27, term: "Bowser Jr.", def: "27.jpg", bonus: 1 },
+  { id: 28, term: "Sonic", def: "28.jpg", bonus: 1 },
+  { id: 29, term: "Duck Hunt", def: "29.jpg", bonus: 1 },
+  { id: 30, term: "Zero Suit Samus", def: "30.jpg", bonus: 2 },
+  { id: 31, term: "Ness", def: "31.jpg", bonus: 2 },
+  { id: 32, term: "Falco", def: "32.jpg", bonus: 2 },
+  { id: 33, term: "Fox", def: "33.jpg", bonus: 2 },
+  { id: 34, term: "Mewtwo", def: "34.jpg", bonus: 2 },
+  { id: 35, term: "Wii Fit Trainer", def: "35.jpg", bonus: 2 },
+  { id: 36, term: "Robin", def: "36.jpg", bonus: 2 },
+  { id: 37, term: "Daisy", def: "37.jpg", bonus: 2 },
+  { id: 38, term: "R.O.B.", def: "38.jpg", bonus: 2 },
+  { id: 39, term: "Jigglypuff", def: "39.jpg", bonus: 3 },
+  { id: 40, term: "Ryu", def: "40.jpg", bonus: 3 }
+];
+
+
+const board = document.getElementById("gameBoard");
+const overlay = document.getElementById("overlay");
+const overlayText = document.getElementById("overlayText");
+const startBtn = document.getElementById("startBtn");
+
+let teamCount = 5;
+let scores = [];
+
+let currentTeam = 0;
+
+let timeLeft = 60 * 100;
+let timerInterval;
+
+let selectedCards = [];
+let activePairs = [];
+let remainingPool = [...cards]; // (cards NOT included as requested)
+
+let lastGuess = [];
+
+const MAX_PAIRS = 14;
+
+// ================= INIT =================
+fillBoard();
+renderBoard();
+showRules();
+
+// ================= BOARD =================
+function fillBoard(){
+  while(activePairs.length < MAX_PAIRS && remainingPool.length){
+    let i = Math.floor(Math.random() * remainingPool.length);
+    activePairs.push(remainingPool.splice(i,1)[0]);
+  }
+}
+
+function renderBoard(){
+  board.innerHTML="";
+  let deck=[];
+
+  activePairs.forEach(c=>{
+    deck.push({text:c.term, id:c.id, type:"term"});
+    deck.push({text:c.def, id:c.id, type:"def"});
+  });
+
+  deck.sort(()=>Math.random()-0.5);
+
+  deck.forEach(item=>{
+    let div=document.createElement("div");
+    div.className="card";
+    if(item.type === "def"){
+  div.innerHTML = `
+    <img src="${item.text}" 
+         style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;">
+  `;
+} else {
+  div.textContent = item.text;
+}
+
+    div.dataset.id=item.id;
+    div.dataset.type=item.type;
+
+    div.onclick=()=>handle(div);
+    board.appendChild(div);
+  });
+
+  updateScores();
+}
+
+// ================= CLICK =================
+function handle(card){
+  if(overlay.style.display==="flex")return;
+
+  if(card.classList.contains("selected")){
+    card.classList.remove("selected");
+    selectedCards = selectedCards.filter(c=>c!==card);
+    return;
+  }
+
+  if(selectedCards.length>=2)return;
+
+  card.classList.add("selected");
+  selectedCards.push(card);
+
+  if(selectedCards.length===2)check();
+}
+
+// ================= CHECK =================
+function check(){
+  clearInterval(timerInterval);
+
+  const [a,b] = selectedCards;
+  lastGuess = [a.textContent, b.textContent];
+
+  let match =
+    a.dataset.id === b.dataset.id &&
+    a.dataset.type !== b.dataset.type;
+
+  let msg = "INCORRECT";
+
+  if(match){
+    const cardData = cards.find(c => c.id == a.dataset.id);
+
+    let basePoints = Math.max(1, Math.floor(timeLeft / 100));
+    let bonus = cardData.bonus || 1;
+    let finalPoints = basePoints * bonus;
+
+    scores[currentTeam] += finalPoints;
+
+    msg = bonus > 1
+      ? `${bonus}x BONUS! CORRECT +${finalPoints}`
+      : `CORRECT +${finalPoints}`;
+
+    activePairs = activePairs.filter(p => p.id != cardData.id);
+
+    if (checkGameOver()) return;
+
+    if (remainingPool.length > 0) {
+      let i = Math.floor(Math.random() * remainingPool.length);
+      activePairs.push(remainingPool.splice(i,1)[0]);
+    }
+
+    checkGameOver();
+  }
+
+  selectedCards=[];
+  renderBoard();
+  next(msg);
+}
+
+// ================= GAME OVER =================
+function checkGameOver(){
+  if(activePairs.length === 0 && remainingPool.length === 0){
+
+    overlay.style.display = "flex";
+    overlay.style.background = "rgba(0,0,0,0.97)";
+
+    let sorted = scores
+      .map((s, i) => ({team: i + 1, score: s}))
+      .sort((a, b) => b.score - a.score);
+
+    let leaderboard = `
+      <div style="
+        margin: 20px auto;
+        padding: 15px;
+        width: 260px;
+        background: rgba(255,255,255,0.08);
+        border-radius: 12px;
+        text-align: left;
+      ">
+        <div style="text-align:center; font-weight:bold; margin-bottom:10px; font-size:20px;">
+          FINAL LEADERBOARD
+        </div>
+    `;
+
+    sorted.forEach((t, i) => {
+      leaderboard += `
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          padding: 5px 0;
+          ${i === 0 ? "color:gold;font-weight:bold;" : ""}
+        ">
+          <span>${i + 1}. Team ${t.team}</span>
+          <span>${t.score}</span>
+        </div>
+      `;
+    });
+
+    leaderboard += `</div>`;
+
+    overlayText.innerHTML = `
+      <div style="font-size:54px;color:gold;font-weight:bold;">
+        GAME OVER
+      </div>
+      <br>
+      ${leaderboard}
+    `;
+
+    startBtn.textContent = "GAME OVER";
+    startBtn.disabled = true;
+    startBtn.style.opacity = "0.5";
+    startBtn.style.cursor = "not-allowed";
+
+    clearInterval(timerInterval);
+    return true;
+  }
+  return false;
+}
+
+// ================= TIMER =================
+function startTurn(){
+  overlay.style.display="none";
+
+  let seconds = getTurnTime();
+  timeLeft = seconds * 100;
+
+  clearInterval(timerInterval);
+
+  timerInterval = setInterval(()=>{
+    timeLeft--;
+
+    let s = Math.floor(timeLeft/100);
+    let cs = timeLeft%100;
+
+    document.getElementById("timer").textContent =
+      `${s}.${cs.toString().padStart(2,"0")}`;
+
+    if(timeLeft<=0){
+      clearInterval(timerInterval);
+      next("TIME'S UP");
+    }
+  },10);
+}
+
+function getTurnTime(){
+  let baseSeconds = 60;
+  let reduction = Math.floor(scores[currentTeam] / 100) * 10;
+  let time = baseSeconds - reduction;
+  return Math.max(10, time);
+}
+
+// ================= NEXT =================
+function next(msg){
+  overlay.style.display="flex";
+
+  const nextTeam = (currentTeam + 1) % teamCount;
+
+  const isCorrect = msg.includes("CORRECT") && !msg.includes("INCORRECT");
+  const isWrong = msg === "INCORRECT" || msg === "TIME'S UP";
+
+  overlay.style.background =
+    isCorrect ? "#2ecc71" :
+    isWrong ? "#d61e1e" :
+    "rgba(0,0,0,0.97)";
+
+  overlayText.innerHTML = `
+    ${msg}
+    <br><br>
+    <div>
+      <b>Guess:</b><br>
+      ${lastGuess[0] || ""}<br>
+      ${lastGuess[1] || ""}
+    </div>
+    <br>
+    Team ${nextTeam + 1} is up next
+  `;
+
+  startBtn.textContent="START TURN";
+  startBtn.onclick=startTurn;
+
+  currentTeam = nextTeam;
+  updateScores();
+}
+
+// ================= SCORES =================
+function updateScores(){
+  const hud=document.getElementById("hudRight");
+  hud.innerHTML="";
+
+  scores.forEach((s,i)=>{
+    let div=document.createElement("div");
+    div.className="teamScore";
+    if(i===currentTeam)div.classList.add("active");
+    div.textContent=`TEAM ${i+1}: ${s}`;
+    hud.appendChild(div);
+  });
+}
+
+// ================= RULES + TEAM SELECT =================
+function showRules(){
+  overlay.style.display="flex";
+  overlay.style.background="rgba(0,0,0,0.97)";
+
+  overlayText.innerHTML=`
+    <div style="font-size:54px;color:gold;font-weight:bold;">
+      GEOMETRY MATCH
+    </div>
+
+    <br>
+
+    🎯 1 guess per turn<br>
+    ⭐ Bonus cards multiply points<br>
+    🧠 Match terms with definitions<br>
+
+    <br><br>
+
+    <div style="font-size:34px;color:white;font-weight:bold;">
+      SELECT NUMBER OF TEAMS
+    </div>
+
+    <br>
+
+    <div id="teamSelect" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"></div>
+  `;
+
+  startBtn.textContent="START GAME";
+  startBtn.style.display = "none";
+  startBtn.onclick=startGameSetup;
+
+  const container = document.getElementById("teamSelect");
+
+  container.innerHTML = "";
+
+  for(let i=1;i<=5;i++){
+    let btn = document.createElement("button");
+    btn.textContent = i + " Teams";
+
+    btn.style.padding="10px 14px";
+    btn.style.borderRadius="10px";
+    btn.style.border="none";
+    btn.style.cursor="pointer";
+    btn.style.fontWeight="bold";
+    btn.style.background="rgb(22,54,219)";
+    btn.style.color="white";
+
+    btn.onclick = () => {
+      teamCount = i;
+      highlightSelection(container, i);
+      startBtn.style.display = "inline-block";
+    };
+
+    container.appendChild(btn);
+  }
+}
+
+function highlightSelection(container, selected){
+  [...container.children].forEach((btn, i)=>{
+    btn.style.outline = (i === selected - 1)
+      ? "3px solid gold"
+      : "none";
+  });
+}
+
+// ================= START GAME =================
+function startGameSetup(){
+  scores = Array(teamCount).fill(0);
+  currentTeam = 0;
+
+  overlay.style.display="none";
+  updateScores();
+  startTurn();
+}
+</script>
+</body>
+</html>
